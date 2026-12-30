@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>대구서부고 1000개의 약속 — 약속언덕</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --dsh-navy: #1B365D;
+      --dsh-blue: #005596;
+      --lantern-gold: #FFB84D;
+      --lantern-warm: #FF8C42;
+      --lantern-cream: #FFF6E0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #071021;
+      color: #F8FAFC;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    #bgVideoWrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+      pointer-events: none;
+    }
+
+    #bgVideoWrap.active {
+      opacity: 1;
+    }
+
+    #bgVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.03);
+      transition: filter 0.6s ease, transform 1.2s ease;
+    }
+
+    #bgVideoOverlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(5, 11, 24, 0.36) 0%, rgba(11, 24, 48, 0.28) 55%, rgba(6, 12, 24, 0.62) 100%);
+      transition: background 0.6s ease;
+    }
+
+    #skyCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    .glass-panel {
+      background: rgba(11, 23, 46, 0.74);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 226, 168, 0.22);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .lantern-glow-btn {
+      background: linear-gradient(135deg, #FFB84D 0%, #FF8C42 100%);
+      color: #16100A;
+      box-shadow: 0 0 28px rgba(255, 168, 66, 0.42), 0 8px 20px rgba(0, 0, 0, 0.35);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .lantern-glow-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 38px rgba(255, 184, 77, 0.65), 0 10px 24px rgba(0, 0, 0, 0.45);
+      filter: brightness(1.04);
+    }
+
+    .lantern-glow-btn:active {
+      transform: translateY(0);
+    }
+
+    .fade-scene {
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+
+    .scene-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(14px);
+    }
+
+    .scene-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .animate-float {
+      animation: floatSlow 4.2s ease-in-out infinite;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 198, 112, 0.35);
+      border-radius: 999px;
+    }
+
+    @keyframes soundPulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(255, 184, 77, 0.55), 0 8px 20px rgba(0, 0, 0, 0.35);
+        border-color: rgba(255, 212, 128, 0.65);
+      }
+      50% {
+        box-shadow: 0 0 0 6px rgba(255, 184, 77, 0), 0 8px 24px rgba(255, 184, 77, 0.32);
+        border-color: rgba(255, 226, 168, 0.95);
+      }
+    }
+    #soundToggleBtn.sound-waiting {
+      animation: soundPulseGlow 2.1s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="select-none">
+  <!-- Cinematic Background Video Layer -->
+  <div id="bgVideoWrap">
+    <video id="bgVideo" muted playsinline autoplay preload="auto"></video>
+    <div id="bgVideoOverlay"></div>
+  </div>
+
+  <!-- Optional Lyrical Background Music Layer -->
+  <audio id="bgMusic" loop preload="auto"></audio>
+
+  <!-- Fullscreen Interactive Promise Hill Canvas -->
+  <canvas id="skyCanvas"></canvas>
+
+  <!-- Top Navigation & Progress HUD -->
+  <header class="fixed top-0 left-0 right-0 z-30 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 pointer-events-auto">
+      <button id="brandHomeBtn" type="button" class="flex items-center gap-2.5 glass-panel px-3 py-2 rounded-full hover:border-amber-300/50 transition text-left">
+        <span class="w-8 h-8 rounded-full bg-white p-0.5 flex items-center justify-center shadow shrink-0 ring-1 ring-amber-200/40">
+          <img src="data:image/png;base64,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" alt="대구서부고등학교 로고" class="w-full h-full object-contain rounded-full" />
+        </span>
+        <div class="leading-tight">
+          <div class="text-xs sm:text-sm font-bold tracking-tight text-amber-50">대구서부고 약속언덕</div>
+          <div id="modeBadge" class="text-[10px] text-amber-200/80">1,000개의 약속</div>
+        </div>
+      </button>
+
+      <!-- Live 1,000 Counter Pill -->
+      <div class="hidden md:flex items-center gap-3 glass-panel px-4 py-2 rounded-full">
+        <div class="flex items-center gap-1.5 text-xs text-amber-200">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>모인 약속</span>
+        </div>
+        <div class="w-28 h-2 bg-slate-800/90 rounded-full overflow-hidden border border-white/10">
+          <div id="progressBarDesktop" class="h-full bg-gradient-to-r from-amber-400 to-orange-400 rounded-full transition-all duration-700" style="width: 2.4%;"></div>
+        </div>
+        <span id="counterDesktop" class="text-xs font-bold text-amber-100 tabular-nums">0 / 1,000</span>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="videoModalBtn" type="button" title="오프닝 배경 영상 연결" class="hidden glass-panel p-2 sm:px-3 sm:py-2 rounded-full text-amber-100 hover:border-amber-300/50 transition flex items-center gap-1.5 text-xs">
+          <i data-lucide="film" class="w-4 h-4 text-amber-300"></i>
+          <span class="hidden sm:inline">배경 영상</span>
+        </button>
+        <button id="soundToggleBtn" type="button" title="배경 효과음 켜기/끄기" class="glass-panel p-2 sm:px-3 sm:py-2 rounded-full text-amber-100 hover:border-amber-300/50 transition flex items-center gap-1.5 text-xs">
+          <i id="soundIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+          <span id="soundLabel" class="hidden sm:inline">소리</span>
+        </button>
+        <button id="gasGuideBtn" type="button" title="구글 시트 & 앱스크립트 연동 가이드" class="hidden glass-panel p-2 sm:px-3 sm:py-2 rounded-full text-amber-100 hover:border-amber-300/50 transition flex items-center gap-1.5 text-xs">
+          <i data-lucide="table-2" class="w-4 h-4 text-emerald-300"></i>
+          <span class="hidden sm:inline">시트 연동</span>
+        </button>
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 flex items-center justify-center shadow shrink-0 ring-1 ring-sky-200/40" title="IB World School">
+          <img src="data:image/png;base64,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" alt="IB World School 로고" class="w-full h-full object-contain rounded-full" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Counter Bar -->
+    <div class="md:hidden max-w-md mx-auto mt-2 pointer-events-auto">
+      <div class="glass-panel px-3.5 py-1.5 rounded-full flex items-center justify-between gap-2.5 text-[11px]">
+        <span class="text-amber-200/90 flex items-center gap-1">
+          <i data-lucide="sparkles" class="w-3 h-3"></i>
+          모인 약속
+        </span>
+        <div class="flex-1 h-1.5 bg-slate-800/90 rounded-full overflow-hidden border border-white/10">
+          <div id="progressBarMobile" class="h-full bg-gradient-to-r from-amber-400 to-orange-400 rounded-full transition-all duration-700" style="width: 2.4%;"></div>
+        </div>
+        <span id="counterMobile" class="font-bold text-amber-100 tabular-nums">0 / 1,000</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- SCENE 1: INTRO (Hill Entrance) -->
+  <section id="sceneIntro" class="fade-scene scene-visible fixed inset-0 z-20 flex flex-col items-center justify-center px-5 text-center">
+    <div class="max-w-xl mx-auto mt-10">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-200 text-xs font-medium mb-5">
+        <span>DAEGU SEOBU HIGH SCHOOL</span>
+        <span class="opacity-50">·</span>
+        <span>5 PROMISES &amp; IB CAS</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)] leading-tight">
+        대구서부고<br />
+        <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-orange-300">1000개의 약속언덕</span>
+      </h1>
+
+      <p class="mt-4 text-sm sm:text-base text-slate-200/90 leading-relaxed max-w-md mx-auto">
+        대구서부고 5가지 약속과 나의 다짐을 풍등에 담아 띄워 보세요.<br />
+        우리가 함께 올린 1,000개의 빛이 서부의 밤하늘을 채웁니다.
+      </p>
+
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button id="climbHillBtn" type="button" class="lantern-glow-btn w-full sm:w-auto px-7 py-3.5 rounded-full font-bold text-base flex items-center justify-center gap-2">
+          <span>약속언덕 올라가기</span>
+          <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+        </button>
+        <button id="introExploreBtn" type="button" class="glass-panel w-full sm:w-auto px-6 py-3.5 rounded-full text-sm font-semibold text-amber-100 hover:bg-white/10 transition flex items-center justify-center gap-2">
+          <i data-lucide="eye" class="w-4 h-4 text-amber-300"></i>
+          <span>다른 친구 약속 보기</span>
+        </button>
+      </div>
+
+      <p class="mt-8 text-[11px] text-slate-400/80">
+        인성과 역량을 갖춘 미래주도 인재 양성 · 대구서부고등학교
+      </p>
+    </div>
+  </section>
+
+  <!-- SCENE 2: WRITE PROMISE (At the Lantern Crest) -->
+  <section id="sceneWrite" class="fade-scene scene-hidden fixed inset-0 z-20 flex items-start sm:items-center justify-center px-3.5 sm:px-4 pt-20 pb-6 overflow-y-auto custom-scroll">
+    <div class="glass-panel w-full max-w-lg rounded-3xl p-5 sm:p-6 my-auto">
+      <div class="flex items-center justify-between mb-3.5">
+        <div>
+          <span class="text-[11px] font-semibold tracking-wider uppercase text-amber-300">STEP 01 · MY PROMISE</span>
+          <h2 class="text-xl font-bold text-white mt-0.5">풍등에 약속 담기</h2>
+        </div>
+        <div class="w-10 h-10 rounded-2xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center animate-float">
+          <i data-lucide="flame" class="w-5 h-5 text-amber-300"></i>
+        </div>
+      </div>
+
+      <form id="promiseForm" class="space-y-3.5">
+        <!-- Grade & Nickname -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="gradeInput" class="block text-xs text-slate-300 mb-1">소속</label>
+            <select id="gradeInput" class="w-full rounded-xl bg-slate-900/80 border border-slate-700/80 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+              <option value="1학년">1학년</option>
+              <option value="2학년">2학년</option>
+              <option value="3학년">3학년</option>
+              <option value="교직원">교직원</option>
+              <option value="졸업생">졸업생</option>
+            </select>
+          </div>
+          <div>
+            <label for="nicknameInput" class="block text-xs text-slate-300 mb-1">별명 / 이름 (선택)</label>
+            <input id="nicknameInput" type="text" maxlength="12" placeholder="예: 2-3 민수, 익명" class="w-full rounded-xl bg-slate-900/80 border border-slate-700/80 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <!-- Daegu Seobu 5 Promises (Required) -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs text-slate-300">대구서부고 5가지 약속 선택 <span class="text-amber-300">*</span></span>
+            <span class="text-[10px] text-slate-400">풍등 빛깔에 반영됩니다</span>
+          </div>
+          <div id="writeFivePromiseGroup" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Promise Text -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="promiseInput" class="text-xs text-slate-300">나의 약속 <span class="text-amber-300">*</span></label>
+            <span id="charCount" class="text-xs text-slate-400 tabular-nums">0 / 80</span>
+          </div>
+          <textarea id="promiseInput" rows="3" maxlength="80" required placeholder="올해 내가 꼭 지키고 싶은 나와의 약속, 친구·학교와의 약속을 적어 주세요." class="w-full rounded-2xl bg-slate-900/85 border border-slate-700/80 px-3.5 py-2.5 text-sm text-amber-50 placeholder-slate-500 focus:outline-none focus:border-amber-400 resize-none leading-relaxed"></textarea>
+        </div>
+
+        <!-- Optional IB CAS 7 Learning Outcomes Toggle -->
+        <div class="rounded-2xl bg-slate-900/50 border border-sky-400/20 px-3.5 py-2.5">
+          <button id="writeCasToggleBtn" type="button" class="w-full flex items-center justify-between text-left">
+            <span class="text-xs font-semibold text-sky-200 flex items-center gap-1.5">
+              <i data-lucide="compass" class="w-3.5 h-3.5 text-sky-300"></i>
+              <span>IB CAS 7가지 학습성과 연결하기 (선택)</span>
+            </span>
+            <span id="writeCasCountBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-sky-400/15 text-sky-200 border border-sky-300/25">펼치기</span>
+          </button>
+          <div id="writeCasPanel" class="hidden mt-2.5 pt-2.5 border-t border-white/10 space-y-2">
+            <p class="text-[11px] text-slate-300/90 leading-snug">이 약속과 연결되는 CAS 학습성과를 최대 2개까지 선택할 수 있어요.</p>
+            <div id="writeCasGroup" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Auto-Detected @seobu.hs.kr Account Display -->
+        <div class="rounded-2xl bg-slate-900/55 border border-slate-700/60 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-amber-200 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-300"></i>
+              로그인된 학교 계정
+            </span>
+            <span id="emailAutoBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">자동 인식됨</span>
+          </div>
+          <div id="emailDisplay" class="hidden w-full rounded-xl bg-slate-950/75 border border-slate-700/70 px-3 py-1.5 text-xs font-medium text-amber-100 truncate"></div>
+          <input id="externalEmailInput" type="email" placeholder="1년 뒤 편지 받을 이메일 (선택, 구글·학교 메일)" class="w-full rounded-xl bg-slate-950/80 border border-slate-700/80 px-3 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-amber-400" />
+          <label class="flex items-start gap-2 text-[11px] text-slate-300/90 cursor-pointer leading-snug">
+            <input id="consentCheck" type="checkbox" checked class="mt-0.5 rounded accent-amber-400" />
+            <span>1년 뒤 위 이메일로 나의 약속·성찰 편지 받기</span>
+          </label>
+        </div>
+
+        <!-- Error Message -->
+        <div id="formError" class="hidden text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 rounded-xl px-3 py-2"></div>
+
+        <!-- Submit & Secondary Action -->
+        <div class="pt-0.5 flex flex-col gap-2">
+          <button id="launchBtn" type="submit" class="lantern-glow-btn w-full py-3 rounded-full font-bold text-sm sm:text-base flex items-center justify-center gap-2">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>약속 풍등 날리기</span>
+          </button>
+          <button id="writeToExploreBtn" type="button" class="w-full py-2 rounded-full text-xs text-slate-300 hover:text-amber-200 transition">
+            먼저 다른 친구들의 약속 둘러보기 →
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- SCENE 3: EXPLORE PROMISE SKY -->
+  <section id="sceneExplore" class="fade-scene scene-hidden fixed inset-0 z-10 pointer-events-none flex flex-col justify-between px-3 sm:px-6 pt-24 md:pt-20 pb-5">
+    <!-- Top Filter Bar (Row 1: Group / CAS, Row 2: 5 Promises) -->
+    <div class="max-w-4xl mx-auto w-full space-y-1.5 pointer-events-auto">
+      <div class="flex flex-wrap items-center justify-center gap-1.5">
+        <button type="button" data-filter="전체" class="filter-pill px-3 py-1 rounded-full text-xs font-semibold bg-amber-400 text-slate-950 transition">전체</button>
+        <button type="button" data-filter="내약속" class="filter-pill px-3 py-1 rounded-full text-xs font-medium glass-panel text-amber-200 hover:border-amber-300/50 transition">내 약속</button>
+        <button type="button" data-filter="CAS" class="filter-pill px-3 py-1 rounded-full text-xs font-medium glass-panel text-sky-200 hover:border-sky-300/50 transition">IB CAS</button>
+        <button type="button" data-filter="1학년" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium glass-panel text-slate-200 hover:border-amber-300/50 transition">1학년</button>
+        <button type="button" data-filter="2학년" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium glass-panel text-slate-200 hover:border-amber-300/50 transition">2학년</button>
+        <button type="button" data-filter="3학년" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium glass-panel text-slate-200 hover:border-amber-300/50 transition">3학년</button>
+        <button type="button" data-filter="교직원" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium glass-panel text-slate-200 hover:border-amber-300/50 transition">교직원</button>
+        <button type="button" data-filter="졸업생" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium glass-panel text-slate-200 hover:border-amber-300/50 transition">졸업생</button>
+      </div>
+      <div id="promiseFilterRow" class="flex flex-wrap items-center justify-center gap-1.5"></div>
+    </div>
+
+    <!-- Center Hint / Selected Promise Card -->
+    <div class="flex-1 flex items-center justify-center pointer-events-none my-2">
+      <div id="selectedPromiseCard" class="hidden pointer-events-auto glass-panel max-w-md w-full rounded-3xl p-5 sm:p-6 text-center transform transition-all duration-300 max-h-[70vh] overflow-y-auto custom-scroll">
+        <div class="flex items-center justify-between text-xs text-amber-200/90 mb-2.5">
+          <span id="cardMetaBadge" class="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/30 font-semibold">2학년 · 민수</span>
+          <div class="flex items-center gap-2">
+            <span id="cardDate" class="text-[11px] text-slate-400">2026. 12. 27.</span>
+            <button id="closeCardBtn" type="button" class="p-1 rounded-full hover:bg-white/10 text-slate-300">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 Promises & CAS Tags -->
+        <div id="cardTagRow" class="flex flex-wrap items-center justify-center gap-1.5 mb-2"></div>
+
+        <p id="cardPromiseText" class="text-base sm:text-lg font-medium text-amber-50 leading-relaxed py-2 break-keep">
+          "매일 30분씩 영어 원서를 읽고, 친구들과 함께 성장하는 한 해를 만들겠습니다."
+        </p>
+
+        <!-- Reflection Timeline (Dated Comments + Photos) -->
+        <div id="cardReflectionBox" class="hidden mt-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 px-3.5 py-2.5 text-left space-y-2">
+          <div class="flex items-center justify-between text-[10px] font-semibold text-emerald-300">
+            <span class="flex items-center gap-1">
+              <i data-lucide="sprout" class="w-3 h-3"></i>
+              <span>실천 성찰 기록</span>
+            </span>
+            <span id="cardReflectionCount" class="text-emerald-200/80 tabular-nums">0건</span>
+          </div>
+          <div id="cardReflectionList" class="space-y-2 max-h-48 overflow-y-auto custom-scroll pr-0.5"></div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="cheerBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/30 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+              <span id="cheerBtnLabel">응원하기</span>
+              <span id="cardCheers" class="tabular-nums">0</span>
+            </button>
+            <button id="editMineBtn" type="button" class="hidden px-3 py-1.5 rounded-full bg-emerald-400/15 hover:bg-emerald-400/25 border border-emerald-300/35 text-emerald-200 text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span>수정 · 성찰</span>
+            </button>
+          </div>
+          <button id="nextLanternBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <span>다른 풍등</span>
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="skyTapHint" class="glass-panel px-4 py-2 rounded-full text-xs text-amber-100/90 animate-float">
+        밤하늘에 떠 있는 풍등을 눌러 친구들의 약속을 읽어보세요
+      </div>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div class="max-w-xl mx-auto w-full flex flex-wrap items-center justify-center gap-2 pointer-events-auto">
+      <button id="randomPromiseBtn" type="button" class="glass-panel px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-amber-100 hover:border-amber-300/50 transition flex items-center gap-1.5">
+        <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+        <span>랜덤 풍등 열기</span>
+      </button>
+      <button id="newPromiseBtn" type="button" class="lantern-glow-btn px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold flex items-center gap-1.5">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>새 약속 날리기</span>
+      </button>
+      <button id="celebratePreviewBtn" type="button" title="1,000개 달성 피날레 미리보기" class="glass-panel px-3.5 py-2.5 rounded-full text-xs text-amber-200/90 hover:border-amber-300/50 transition flex items-center gap-1.5">
+        <i data-lucide="party-popper" class="w-4 h-4 text-amber-300"></i>
+        <span class="hidden sm:inline">1000개 피날레</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- EDIT MY PROMISE & PRACTICE REFLECTION MODAL -->
+  <div id="editPromiseModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3.5 sm:p-4">
+    <div class="glass-panel w-full max-w-lg max-h-[90vh] overflow-y-auto custom-scroll rounded-3xl p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-3.5">
+        <div>
+          <span class="text-[11px] font-semibold tracking-wider uppercase text-emerald-300">EDIT &amp; REFLECT</span>
+          <h3 class="text-lg font-bold text-white mt-0.5">내 약속 수정 및 실천 성찰 기록</h3>
+        </div>
+        <button id="closeEditModalBtn" type="button" class="p-1.5 rounded-full hover:bg-white/10 text-slate-300">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="editPromiseForm" class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="editGradeInput" class="block text-xs text-slate-300 mb-1">소속</label>
+            <select id="editGradeInput" class="w-full rounded-xl bg-slate-900/80 border border-slate-700/80 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+              <option value="1학년">1학년</option>
+              <option value="2학년">2학년</option>
+              <option value="3학년">3학년</option>
+              <option value="교직원">교직원</option>
+              <option value="졸업생">졸업생</option>
+            </select>
+          </div>
+          <div>
+            <label for="editNicknameInput" class="block text-xs text-slate-300 mb-1">별명 / 이름</label>
+            <input id="editNicknameInput" type="text" maxlength="12" class="w-full rounded-xl bg-slate-900/80 border border-slate-700/80 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <!-- Edit 5 Promises -->
+        <div>
+          <span class="block text-xs text-slate-300 mb-1.5">대구서부고 5가지 약속 <span class="text-amber-300">*</span></span>
+          <div id="editFivePromiseGroup" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Edit Promise Text -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="editPromiseInput" class="text-xs text-slate-300">약속 내용</label>
+            <span id="editCharCount" class="text-xs text-slate-400 tabular-nums">0 / 80</span>
+          </div>
+          <textarea id="editPromiseInput" rows="2" maxlength="80" required class="w-full rounded-2xl bg-slate-900/85 border border-slate-700/80 px-3.5 py-2.5 text-sm text-amber-50 focus:outline-none focus:border-amber-400 resize-none leading-relaxed"></textarea>
+        </div>
+
+        <!-- Edit IB CAS Learning Outcomes -->
+        <div class="rounded-2xl bg-slate-900/50 border border-sky-400/20 px-3.5 py-2.5">
+          <button id="editCasToggleBtn" type="button" class="w-full flex items-center justify-between text-left">
+            <span class="text-xs font-semibold text-sky-200 flex items-center gap-1.5">
+              <i data-lucide="compass" class="w-3.5 h-3.5 text-sky-300"></i>
+              <span>IB CAS 7가지 학습성과 연결 (선택, 최대 2개)</span>
+            </span>
+            <span id="editCasCountBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-sky-400/15 text-sky-200 border border-sky-300/25">펼치기</span>
+          </button>
+          <div id="editCasPanel" class="hidden mt-2.5 pt-2.5 border-t border-white/10">
+            <div id="editCasGroup" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <div id="editFormError" class="hidden text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 rounded-xl px-3 py-2"></div>
+        <div class="flex gap-2 pt-0.5">
+          <button id="cancelEditBtn" type="button" class="flex-1 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 text-sm font-semibold transition">닫기</button>
+          <button id="saveEditBtn" type="submit" class="lantern-glow-btn flex-1 py-2.5 rounded-full font-bold text-sm">기본 정보 저장</button>
+        </div>
+      </form>
+
+      <!-- Dated Reflection Comments + Photo Upload Section -->
+      <div class="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+            <i data-lucide="message-square-plus" class="w-3.5 h-3.5 text-emerald-300"></i>
+            <span>실천 성찰 댓글 &amp; 사진 기록</span>
+          </span>
+          <span id="editCommentListCount" class="text-[11px] text-emerald-200/80 tabular-nums">0건</span>
+        </div>
+
+        <div id="editCommentList" class="space-y-2 max-h-44 overflow-y-auto custom-scroll pr-0.5"></div>
+
+        <div class="rounded-2xl bg-emerald-500/10 border border-emerald-400/25 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-emerald-200">새 성찰 댓글 남기기</span>
+            <span id="editReflectionCount" class="text-[10px] text-emerald-200/80 tabular-nums">0 / 150</span>
+          </div>
+          <textarea id="editReflectionInput" rows="2" maxlength="150" placeholder="오늘의 실천 내용이나 느낀 점을 적어 보세요. 작성 날짜와 사진이 함께 기록됩니다." class="w-full rounded-xl bg-slate-950/70 border border-emerald-400/25 px-3 py-2 text-xs text-emerald-50 placeholder-slate-400 focus:outline-none focus:border-emerald-300 resize-none leading-relaxed"></textarea>
+
+          <!-- Selected Photo Preview -->
+          <div id="commentPhotoPreviewWrap" class="hidden relative inline-block">
+            <img id="commentPhotoPreview" src="" alt="첨부 사진 미리보기" class="w-24 h-24 object-cover rounded-xl border border-emerald-300/40" />
+            <button id="removeCommentPhotoBtn" type="button" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white text-xs flex items-center justify-center shadow hover:bg-rose-400">×</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <label for="commentPhotoInput" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-emerald-100 text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 transition">
+              <i data-lucide="camera" class="w-3.5 h-3.5 text-emerald-300"></i>
+              <span>사진 첨부</span>
+            </label>
+            <input id="commentPhotoInput" type="file" accept="image/*" class="hidden" />
+            <button id="addCommentBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>댓글 등록</span>
+            </button>
+          </div>
+          <div id="commentFormError" class="hidden text-[11px] text-rose-300"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal -->
+  <div id="photoLightbox" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <button id="closeLightboxBtn" type="button" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+    <img id="lightboxImg" src="" alt="성찰 사진 크게 보기" class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl border border-white/15 object-contain" />
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full glass-panel text-xs sm:text-sm text-amber-100 font-medium opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
+    알림 메시지
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DAEGU SEOBU 5 PROMISES & IB CAS 7 LEARNING OUTCOMES DEFINITIONS
+    // =========================================================================
+    const FIVE_PROMISES = [
+      {
+        label: '시간 준수하기.',
+        shortLabel: '시간 준수',
+        color: '#2DD4BF',
+        haloRgba: 'rgba(45, 212, 191, 0.34)',
+        placeholder: '예: 등교 시간과 과제 마감 기한을 미리 지켜 여유 있는 하루를 만들겠습니다.'
+      },
+      {
+        label: '언행은 책임이다.',
+        shortLabel: '언행 책임',
+        color: '#A3E635',
+        haloRgba: 'rgba(163, 230, 53, 0.32)',
+        placeholder: '예: 친구와 선생님께 한 말은 끝까지 지키고, 상처 주지 않는 따뜻한 말을 쓰겠습니다.'
+      },
+      {
+        label: '태도가 실력이다.',
+        shortLabel: '태도가 실력',
+        color: '#22C55E',
+        haloRgba: 'rgba(34, 197, 94, 0.34)',
+        placeholder: '예: 결과보다 과정에 집중하고, 수업 시간에 먼저 질문하는 배움의 태도를 기르겠습니다.'
+      },
+      {
+        label: '머문 자리 깔끔하게.',
+        shortLabel: '자리 깔끔',
+        color: '#38BDF8',
+        haloRgba: 'rgba(56, 189, 248, 0.34)',
+        placeholder: '예: 교실·급식실·도서관 등 내가 머문 자리를 다음 사람을 위해 늘 깨끗이 정리하겠습니다.'
+      },
+      {
+        label: '당연한 건 없어 고맙다고 말해요.',
+        shortLabel: '고맙다고 말해요',
+        color: '#34D399',
+        haloRgba: 'rgba(52, 211, 153, 0.34)',
+        placeholder: '예: 매일 도와주는 가족·친구·선생님께 하루 한 번 이상 진심으로 고맙다고 말하겠습니다.'
+      }
+    ];
+
+    const CAS_OUTCOMES = [
+      { code: 'LO1', shortLabel: '목표 1 강점·성장', fullLabel: '자신의 강점 파악 및 성장 영역 개발' },
+      { code: 'LO2', shortLabel: '목표 2 도전·새 기술', fullLabel: '도전 과제 수행 및 새로운 기술 개발' },
+      { code: 'LO3', shortLabel: '목표 3 주도·계획', fullLabel: 'CAS 경험의 주도적 시작 및 계획' },
+      { code: 'LO4', shortLabel: '목표 4 헌신·인내', fullLabel: 'CAS 경험에 대한 헌신과 인내' },
+      { code: 'LO5', shortLabel: '목표 5 협업의 가치', fullLabel: '협업의 기술 발휘 및 이점 인식' },
+      { code: 'LO6', shortLabel: '목표 6 글로벌 이슈', fullLabel: '글로벌 중요성을 지닌 이슈에 대한 참여' },
+      { code: 'LO7', shortLabel: '목표 7 윤리적 선택', fullLabel: '선택과 행동의 윤리적 결과 인식 및 고려' }
+    ];
+
+    function getPromiseMeta(categoryLabel) {
+      return FIVE_PROMISES.find(item => item.label === categoryLabel) || null;
+    }
+
+    function getCasMeta(code) {
+      return CAS_OUTCOMES.find(item => item.code === code) || null;
+    }
+
+    // =========================================================================
+    // 2. SAMPLE PROMISES (Used in Standalone Preview / Demo Mode)
+    // =========================================================================
+    const INITIAL_SAMPLE_PROMISES = [
+      { id: 'S01', date: '2026. 12. 20.', grade: '1학년', nickname: '1-2 서윤', text: '매일 밤 스마트폰을 1시간 일찍 내려놓고, 아침 등교 시간을 여유 있게 지키겠습니다.', cheers: 14, promiseCategory: '시간 준수하기.', casOutcomes: ['LO1'], reflection: '한 달 동안 지각 0회를 달성했고 아침 독서 시간도 생겼어요.' },
+      { id: 'S02', date: '2026. 12. 20.', grade: '2학년', nickname: 'IB 탐구러', text: 'TOK 에세이와 EE를 끝까지 포기하지 않고 나만의 질문으로 완성해 내겠습니다.', cheers: 23, promiseCategory: '태도가 실력이다.', casOutcomes: ['LO2', 'LO4'], reflection: '' },
+      { id: 'S03', date: '2026. 12. 21.', grade: '3학년', nickname: '3-5 민준', text: '수능 날까지 흔들리지 않고, 옆자리 친구들과 끝까지 웃으며 완주하겠습니다.', cheers: 31, promiseCategory: '태도가 실력이다.', casOutcomes: [], reflection: '' },
+      { id: 'S04', date: '2026. 12. 21.', grade: '1학년', nickname: '익명', text: '새로운 친구에게 먼저 인사하고 따뜻한 말을 건네는 서부인이 되겠습니다.', cheers: 19, promiseCategory: '언행은 책임이다.', casOutcomes: ['LO5'], reflection: '' },
+      { id: 'S05', date: '2026. 12. 21.', grade: '2학년', nickname: '2-1 지호', text: '동아리 후배들과 함께 지역 사회를 돕는 작은 프로젝트를 꼭 실현하겠습니다.', cheers: 12, promiseCategory: '언행은 책임이다.', casOutcomes: ['LO3', 'LO5'], reflection: '지역 아동센터 멘토링 계획을 세워 첫 모임을 마쳤습니다.' },
+      { id: 'S06', date: '2026. 12. 22.', grade: '교직원', nickname: '미래교육부', text: '학생 한 명 한 명의 호기심이 빛날 수 있도록 늘 귀 기울이는 선생님이 되겠습니다.', cheers: 42, promiseCategory: '태도가 실력이다.', casOutcomes: [], reflection: '' },
+      { id: 'S07', date: '2026. 12. 22.', grade: '1학년', nickname: '책벌레', text: '도서관에서 읽은 책과 의자를 늘 반듯하게 정리하고 서평 노트를 채우겠습니다.', cheers: 9, promiseCategory: '머문 자리 깔끔하게.', casOutcomes: ['LO1'], reflection: '' },
+      { id: 'S08', date: '2026. 12. 22.', grade: '3학년', nickname: '3-1 하은', text: '결과보다 과정을 사랑하고, 나를 믿어주신 부모님께 감사 인사를 자주 드리겠습니다.', cheers: 27, promiseCategory: '당연한 건 없어 고맙다고 말해요.', casOutcomes: [], reflection: '' },
+      { id: 'S09', date: '2026. 12. 23.', grade: '2학년', nickname: '2-6 도윤', text: '아침 운동을 꾸준히 해서 체력도 마음도 단단한 고2를 보내겠습니다.', cheers: 15, promiseCategory: '시간 준수하기.', casOutcomes: ['LO4'], reflection: '' },
+      { id: 'S10', date: '2026. 12. 23.', grade: '1학년', nickname: '1-4 수아', text: '실수를 두려워하지 않고 수업 시간에 먼저 손을 들어 질문해 보겠습니다.', cheers: 18, promiseCategory: '태도가 실력이다.', casOutcomes: ['LO2'], reflection: '' },
+      { id: 'S11', date: '2026. 12. 24.', grade: '졸업생', nickname: '선배', text: '서부고에서 배운 탐구 정신을 대학에서도 이어가며 후배들에게 자랑스러운 선배가 되겠습니다.', cheers: 29, promiseCategory: '언행은 책임이다.', casOutcomes: [], reflection: '' },
+      { id: 'S12', date: '2026. 12. 24.', grade: '2학년', nickname: '2-3 예진', text: '매일 영단어 30개씩 꾸준히 외워서 1년 뒤 원서로 에세이를 써 보겠습니다.', cheers: 11, promiseCategory: '시간 준수하기.', casOutcomes: ['LO2', 'LO4'], reflection: '' },
+      { id: 'S13', date: '2026. 12. 25.', grade: '3학년', nickname: '익명', text: '지칠 때마다 오늘 약속언덕에 띄운 내 풍등을 떠올리며 다시 일어나겠습니다.', cheers: 35, promiseCategory: '태도가 실력이다.', casOutcomes: [], reflection: '' },
+      { id: 'S14', date: '2026. 12. 25.', grade: '1학년', nickname: '1-7 현우', text: '우리 반 친구들과 서로 존중하는 말투로 평생 기억에 남을 추억을 만들겠습니다.', cheers: 16, promiseCategory: '언행은 책임이다.', casOutcomes: ['LO5', 'LO7'], reflection: '' },
+      { id: 'S15', date: '2026. 12. 26.', grade: '교직원', nickname: '2학년 담임', text: '우리 반 아이들이 자기만의 속도로 성장할 수 있도록 묵묵히 곁을 지키겠습니다.', cheers: 38, promiseCategory: '당연한 건 없어 고맙다고 말해요.', casOutcomes: [], reflection: '' },
+      { id: 'S16', date: '2026. 12. 26.', grade: '2학년', nickname: '2-4 시우', text: '환경 동아리에서 일회용품 줄이기 캠페인을 열어 학교를 더 푸르게 만들겠습니다.', cheers: 21, promiseCategory: '머문 자리 깔끔하게.', casOutcomes: ['LO6', 'LO7'], reflection: '점심시간 분리배출 캠페인을 3주간 운영하며 급식실 잔반도 줄었습니다.' },
+      { id: 'S17', date: '2026. 12. 26.', grade: '1학년', nickname: '별빛', text: '급식실 여사님과 기사님께 늘 밝게 감사 인사를 건네겠습니다.', cheers: 24, promiseCategory: '당연한 건 없어 고맙다고 말해요.', casOutcomes: [], reflection: '' },
+      { id: 'S18', date: '2026. 12. 27.', grade: '3학년', nickname: '3-2 채원', text: '졸업식 날 후회 없이 활짝 웃을 수 있도록 남은 하루하루를 소중히 쓰겠습니다.', cheers: 26, promiseCategory: '시간 준수하기.', casOutcomes: [], reflection: '' }
+    ];
+
+    // ★ Apps Script에서 배포한 웹 앱 주소(.../exec)를 아래에 붙여 넣으세요.
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxelfwWy9w5wvkk5zCo2SO4Ds1B3Fi5Pm4LnYY4fXYf_tSawqvfBLwoweFx7948MOptoA/exec';
+    const BG_VIDEO_URL = './intro.mp4';
+    // ★ 배경음악 파일(bgm.mp3)을 intro.mp4와 같은 Netlify 폴더에 올리면 자동 재생됩니다.
+    const BG_MUSIC_URL = './bgm.mp3';
+    const BANNED_WORDS = ['시발', '씨발', '병신', '지랄', '존나', '개새', '미친놈', '꺼져'];
+    const STORAGE_KEY = 'dsh_promise_hill_v2';
+    const GOAL_COUNT = 1000;
+
+    // =========================================================================
+    // 3. APP STATE & STORAGE ADAPTER
+    // =========================================================================
+    const isGAS = Boolean(GAS_API_URL && /^https:\/\//i.test(GAS_API_URL));
+    const SERVER_USER_EMAIL = '';
+
+    async function apiGet(params) {
+      const qs = new URLSearchParams(params).toString();
+      const res = await fetch(`${GAS_API_URL}?${qs}`, { method: 'GET' });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || '데이터를 불러오지 못했습니다.');
+      return json;
+    }
+
+    async function apiPost(body) {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || '처리 중 오류가 발생했습니다.');
+      return json.data;
+    }
+
+    const state = {
+      scene: 'intro',
+      userEmail: '',
+      promises: [],
+      filter: '전체',
+      promiseFilter: '',
+      selectedPromiseId: null,
+      writeCategory: FIVE_PROMISES[0].label,
+      writeCas: [],
+      editCategory: FIVE_PROMISES[0].label,
+      editCas: [],
+      soundEnabled: true,
+      cameraY: 0,
+      targetCameraY: 0,
+      lanternNodes: [],
+      launchingLantern: null,
+      stars: [],
+      fireflies: [],
+      shootingStars: [],
+      hoveredLanternId: null,
+      celebrated: false,
+      videoActive: false
+    };
+
+    // Web Audio API Synthesizer
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!state.soundEnabled) return null;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playChime(notes = [523.25, 659.25, 783.99], duration = 0.7) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.09 + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.09);
+        osc.stop(now + idx * 0.09 + duration + 0.05);
+      });
+    }
+
+    function getClientViewerKey() {
+      const keyName = 'dsh_promise_hill_viewer_key';
+      try {
+        let v = localStorage.getItem(keyName);
+        if (!v) {
+          v = 'g_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+          localStorage.setItem(keyName, v);
+        }
+        return v;
+      } catch (e) {
+        return 'g_temp_' + Date.now().toString(36);
+      }
+    }
+
+    function applyLoggedInEmail(email) {
+      const emailDisplay = document.getElementById('emailDisplay');
+      const emailAutoBadge = document.getElementById('emailAutoBadge');
+      const extInput = document.getElementById('externalEmailInput');
+      const badge = document.getElementById('modeBadge');
+      state.userEmail = (email || SERVER_USER_EMAIL || '').trim().toLowerCase();
+      if (state.userEmail) {
+        emailDisplay.textContent = state.userEmail;
+        emailDisplay.classList.remove('hidden', 'text-amber-300/80');
+        emailDisplay.classList.add('text-amber-100');
+        if (extInput) extInput.classList.add('hidden');
+        if (emailAutoBadge) emailAutoBadge.textContent = '계정 자동 인식됨';
+        if (badge && isGAS) badge.textContent = state.userEmail;
+      } else {
+        emailDisplay.classList.add('hidden');
+        if (extInput) extInput.classList.remove('hidden');
+        if (emailAutoBadge) emailAutoBadge.textContent = '선택 입력';
+        if (badge && isGAS) badge.textContent = '1,000개의 약속';
+      }
+    }
+
+    function loadPromises() {
+      const badge = document.getElementById('modeBadge');
+      if (isGAS) {
+        badge.textContent = SERVER_USER_EMAIL || '구글 시트 실시간 연동';
+        applyLoggedInEmail(SERVER_USER_EMAIL);
+        apiGet({ action: 'list', viewerKey: getClientViewerKey() })
+          .then((data) => {
+            applyLoggedInEmail('');
+            state.promises = Array.isArray(data.promises) ? data.promises : [];
+            badge.textContent = '1,000개의 약속 · 실시간 연동';
+            syncLanternNodes();
+            updateCounters();
+          })
+          .catch(() => {
+            showToast('시트 데이터를 불러오지 못했습니다. GAS_API_URL과 배포 권한을 확인해 주세요.');
+          });
+      } else {
+        badge.textContent = '미리보기 모드 · 1,000개의 약속';
+        applyLoggedInEmail('student@seobu.hs.kr');
+        let saved = null;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) saved = JSON.parse(raw);
+        } catch (e) {}
+        state.promises = Array.isArray(saved) && saved.length > 0
+          ? saved
+          : INITIAL_SAMPLE_PROMISES.map((p, idx) => ({ ...p, isMine: idx === 0, hasCheered: false }));
+        syncLanternNodes();
+        updateCounters();
+      }
+    }
+
+    function persistLocal() {
+      if (isGAS) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.promises));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 4. 5 PROMISES & CAS CHIP RENDERERS
+    // =========================================================================
+    function renderFivePromiseChips(containerId, selectedLabel, onSelect) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+      FIVE_PROMISES.forEach((item) => {
+        const isActive = item.label === selectedLabel;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium transition flex items-center gap-1.5 border';
+        if (isActive) {
+          btn.style.backgroundColor = item.color;
+          btn.style.color = '#071021';
+          btn.style.borderColor = item.color;
+          btn.classList.add('font-bold', 'shadow');
+        } else {
+          btn.style.backgroundColor = 'rgba(15, 23, 42, 0.72)';
+          btn.style.color = '#E2E8F0';
+          btn.style.borderColor = 'rgba(148, 163, 184, 0.28)';
+        }
+        const dot = document.createElement('span');
+        dot.className = 'w-2 h-2 rounded-full shrink-0';
+        dot.style.backgroundColor = isActive ? '#071021' : item.color;
+        const textSpan = document.createElement('span');
+        textSpan.textContent = item.label;
+        btn.appendChild(dot);
+        btn.appendChild(textSpan);
+        btn.addEventListener('click', () => onSelect(item));
+        container.appendChild(btn);
+      });
+    }
+
+    function renderCasChips(containerId, selectedCodes, badgeId, onToggle) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+      CAS_OUTCOMES.forEach((item) => {
+        const isActive = selectedCodes.includes(item.code);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = item.fullLabel;
+        btn.className = isActive
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-400 text-slate-950 border border-sky-300 transition'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-900/75 text-sky-100/90 border border-sky-400/25 hover:border-sky-300/60 transition';
+        btn.textContent = item.shortLabel;
+        btn.addEventListener('click', () => onToggle(item.code));
+        container.appendChild(btn);
+      });
+      const badge = document.getElementById(badgeId);
+      if (badge) {
+        badge.textContent = selectedCodes.length > 0 ? `${selectedCodes.length} / 2 선택됨` : '선택 안 함';
+      }
+    }
+
+    function renderPromiseFilterRow() {
+      const row = document.getElementById('promiseFilterRow');
+      if (!row) return;
+      row.innerHTML = '';
+      FIVE_PROMISES.forEach((item) => {
+        const isActive = state.promiseFilter === item.label;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2.5 py-1 rounded-full text-[11px] transition flex items-center gap-1.5 border';
+        if (isActive) {
+          btn.style.backgroundColor = item.color;
+          btn.style.color = '#071021';
+          btn.style.borderColor = item.color;
+          btn.classList.add('font-bold');
+        } else {
+          btn.style.backgroundColor = 'rgba(11, 23, 46, 0.72)';
+          btn.style.color = '#CBD5E1';
+          btn.style.borderColor = 'rgba(255, 226, 168, 0.2)';
+        }
+        const dot = document.createElement('span');
+        dot.className = 'w-2 h-2 rounded-full shrink-0';
+        dot.style.backgroundColor = isActive ? '#071021' : item.color;
+        const lbl = document.createElement('span');
+        lbl.textContent = item.shortLabel;
+        btn.appendChild(dot);
+        btn.appendChild(lbl);
+        btn.addEventListener('click', () => {
+          state.promiseFilter = state.promiseFilter === item.label ? '' : item.label;
+          renderPromiseFilterRow();
+          closePromiseCard();
+          syncLanternNodes();
+        });
+        row.appendChild(btn);
+      });
+    }
+
+    function updateWriteFormSelectors() {
+      renderFivePromiseChips('writeFivePromiseGroup', state.writeCategory, (item) => {
+        state.writeCategory = item.label;
+        const input = document.getElementById('promiseInput');
+        if (input) input.placeholder = item.placeholder;
+        updateWriteFormSelectors();
+      });
+      renderCasChips('writeCasGroup', state.writeCas, 'writeCasCountBadge', (code) => {
+        if (state.writeCas.includes(code)) {
+          state.writeCas = state.writeCas.filter(c => c !== code);
+        } else if (state.writeCas.length < 2) {
+          state.writeCas = [...state.writeCas, code];
+        } else {
+          showToast('CAS 학습성과는 최대 2개까지 선택할 수 있어요.');
+          return;
+        }
+        updateWriteFormSelectors();
+      });
+    }
+
+    function updateEditFormSelectors() {
+      renderFivePromiseChips('editFivePromiseGroup', state.editCategory, (item) => {
+        state.editCategory = item.label;
+        updateEditFormSelectors();
+      });
+      renderCasChips('editCasGroup', state.editCas, 'editCasCountBadge', (code) => {
+        if (state.editCas.includes(code)) {
+          state.editCas = state.editCas.filter(c => c !== code);
+        } else if (state.editCas.length < 2) {
+          state.editCas = [...state.editCas, code];
+        } else {
+          showToast('CAS 학습성과는 최대 2개까지 선택할 수 있어요.');
+          return;
+        }
+        updateEditFormSelectors();
+      });
+    }
+
+    // =========================================================================
+    // 5. CANVAS RENDERER (Twilight Hill, Stars, Color-Accented Floating Lanterns)
+    // =========================================================================
+    const canvas = document.getElementById('skyCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resizeCanvas() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initAmbientParticles();
+    }
+
+    function initAmbientParticles() {
+      const starCount = Math.min(180, Math.floor((W * H) / 7000));
+      state.stars = Array.from({ length: starCount }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.85,
+        r: Math.random() * 1.6 + 0.4,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.008 + Math.random() * 0.02
+      }));
+
+      state.fireflies = Array.from({ length: 28 }, () => ({
+        x: Math.random() * W,
+        y: H * 0.55 + Math.random() * H * 0.42,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: -0.15 - Math.random() * 0.35,
+        r: Math.random() * 2.2 + 1.2,
+        phase: Math.random() * Math.PI * 2
+      }));
+    }
+
+    function getFilteredPromises() {
+      return state.promises.filter((p) => {
+        if (state.filter === '내약속' && !p.isMine) return false;
+        if (state.filter === 'CAS' && (!Array.isArray(p.casOutcomes) || p.casOutcomes.length === 0)) return false;
+        if (state.filter !== '전체' && state.filter !== '내약속' && state.filter !== 'CAS' && p.grade !== state.filter) return false;
+        if (state.promiseFilter && p.promiseCategory !== state.promiseFilter) return false;
+        return true;
+      });
+    }
+
+    function syncLanternNodes() {
+      const filtered = getFilteredPromises();
+      const existingMap = new Map(state.lanternNodes.map(n => [n.id, n]));
+      state.lanternNodes = filtered.map((p, idx) => {
+        if (existingMap.has(p.id)) {
+          const node = existingMap.get(p.id);
+          node.promise = p;
+          return node;
+        }
+        const depth = 0.45 + Math.random() * 0.55;
+        return {
+          id: p.id,
+          promise: p,
+          nx: 0.08 + Math.random() * 0.84,
+          ny: 0.16 + Math.random() * 0.54,
+          depth,
+          swayAmp: 6 + Math.random() * 12,
+          swaySpeed: 0.0006 + Math.random() * 0.0008,
+          floatSpeed: 0.000018 + Math.random() * 0.000025,
+          phase: Math.random() * Math.PI * 2 + idx * 0.5
+        };
+      });
+    }
+
+    function drawLantern(x, y, scale, glowBoost, isHovered, isSelected, accentMeta, hasCasOrReflection) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      const w = 26 * scale;
+      const h = 34 * scale;
+
+      // Outer warm glow halo (tinted subtly by 5-promise accent)
+      const haloRadius = (isSelected ? 64 : isHovered ? 52 : 38) * scale * (1 + glowBoost * 0.6);
+      const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, haloRadius);
+      halo.addColorStop(0, `rgba(255, 212, 128, ${0.52 + glowBoost * 0.35})`);
+      halo.addColorStop(0.48, accentMeta ? accentMeta.haloRgba : `rgba(255, 146, 62, ${0.22 + glowBoost * 0.2})`);
+      halo.addColorStop(1, 'rgba(255, 130, 40, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, haloRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Lantern paper body
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.42, -h * 0.48);
+      ctx.quadraticCurveTo(0, -h * 0.58, w * 0.42, -h * 0.48);
+      ctx.quadraticCurveTo(w * 0.58, -h * 0.05, w * 0.32, h * 0.46);
+      ctx.lineTo(-w * 0.32, h * 0.46);
+      ctx.quadraticCurveTo(-w * 0.58, -h * 0.05, -w * 0.42, -h * 0.48);
+      ctx.closePath();
+
+      const bodyGrad = ctx.createRadialGradient(0, h * 0.14, w * 0.06, 0, 0, h * 0.65);
+      bodyGrad.addColorStop(0, '#FFFDF2');
+      bodyGrad.addColorStop(0.35, '#FFD37A');
+      bodyGrad.addColorStop(0.75, '#F58A38');
+      bodyGrad.addColorStop(1, '#B8471D');
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+
+      // Subtle 5-promise color rim on top band
+      if (accentMeta) {
+        ctx.strokeStyle = isSelected || isHovered ? accentMeta.color : accentMeta.color + 'AA';
+        ctx.lineWidth = isSelected || isHovered ? 2.0 : 1.1;
+        ctx.stroke();
+      } else if (isHovered || isSelected) {
+        ctx.strokeStyle = 'rgba(255, 245, 214, 0.9)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+
+      // Inner flame dot
+      ctx.fillStyle = '#FFFCE8';
+      ctx.beginPath();
+      ctx.ellipse(0, h * 0.35, w * 0.16, h * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny star dot above lantern if linked with CAS or reflection
+      if (hasCasOrReflection) {
+        ctx.fillStyle = '#E0F2FE';
+        ctx.beginPath();
+        ctx.arc(w * 0.36, -h * 0.46, Math.max(1.8, 2.3 * scale), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawHills(camOffset) {
+      const farBase = H * (0.72 + camOffset * 0.14);
+      ctx.fillStyle = '#0D1E3B';
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, farBase);
+      ctx.bezierCurveTo(W * 0.2, farBase - 65, W * 0.38, farBase - 20, W * 0.55, farBase - 78);
+      ctx.bezierCurveTo(W * 0.72, farBase - 125, W * 0.88, farBase - 35, W, farBase - 50);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+
+      const midBase = H * (0.80 + camOffset * 0.20);
+      const hillGrad = ctx.createLinearGradient(0, midBase - 70, 0, H);
+      hillGrad.addColorStop(0, '#122645');
+      hillGrad.addColorStop(1, '#071122');
+      ctx.fillStyle = hillGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, midBase + 15);
+      ctx.quadraticCurveTo(W * 0.28, midBase - 55, W * 0.52, midBase - 25);
+      ctx.quadraticCurveTo(W * 0.78, midBase + 5, W, midBase - 42);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+
+      const foreBase = H * (0.90 + camOffset * 0.24);
+      ctx.fillStyle = '#060E1C';
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, foreBase);
+      ctx.quadraticCurveTo(W * 0.5, foreBase - 58, W, foreBase + 10);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function renderFrame(time) {
+      state.cameraY += (state.targetCameraY - state.cameraY) * 0.045;
+
+      if (state.videoActive) {
+        ctx.clearRect(0, 0, W, H);
+      } else {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+        skyGrad.addColorStop(0, '#050B18');
+        skyGrad.addColorStop(0.42, '#0F2242');
+        skyGrad.addColorStop(0.76, '#1B365D');
+        skyGrad.addColorStop(1, '#2B3E5E');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      for (const s of state.stars) {
+        const alpha = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase));
+        const sy = (s.y + state.cameraY * 26) % (H * 0.85);
+        ctx.fillStyle = `rgba(255, 248, 232, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, sy, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (Math.random() < 0.004 && state.shootingStars.length < 2) {
+        state.shootingStars.push({
+          x: Math.random() * W * 0.7 + W * 0.15,
+          y: Math.random() * H * 0.3,
+          vx: 7 + Math.random() * 4,
+          vy: 2.5 + Math.random() * 2,
+          life: 1
+        });
+      }
+      for (let i = state.shootingStars.length - 1; i >= 0; i--) {
+        const st = state.shootingStars[i];
+        ctx.strokeStyle = `rgba(255, 240, 200, ${st.life * 0.7})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(st.x, st.y);
+        ctx.lineTo(st.x - st.vx * 5, st.y - st.vy * 5);
+        ctx.stroke();
+        st.x += st.vx;
+        st.y += st.vy;
+        st.life -= 0.03;
+        if (st.life <= 0) state.shootingStars.splice(i, 1);
+      }
+
+      const lanternVisibility = state.scene === 'explore' ? 1 : state.scene === 'write' ? 0.45 : 0.65;
+      ctx.save();
+      ctx.globalAlpha = lanternVisibility;
+      for (const node of state.lanternNodes) {
+        node.ny -= node.floatSpeed;
+        if (node.ny < 0.12) node.ny = 0.76;
+
+        const px = node.nx * W + Math.sin(time * node.swaySpeed + node.phase) * node.swayAmp;
+        const py = node.ny * H - (1 - state.cameraY) * 30;
+        node.screenX = px;
+        node.screenY = py;
+        node.hitRadius = 24 * node.depth;
+
+        const isHovered = state.hoveredLanternId === node.id && state.scene === 'explore';
+        const isSelected = state.selectedPromiseId === node.id && state.scene === 'explore';
+        const isMine = Boolean(node.promise && node.promise.isMine);
+        const accentMeta = node.promise ? getPromiseMeta(node.promise.promiseCategory) : null;
+        const hasExtra = Boolean(node.promise && ((node.promise.casOutcomes && node.promise.casOutcomes.length > 0) || node.promise.reflection));
+
+        drawLantern(
+          px, py,
+          node.depth * (isSelected ? 1.28 : isHovered ? 1.15 : isMine ? 1.08 : 1),
+          isSelected ? 0.5 : isMine ? 0.28 : 0,
+          isHovered || isMine,
+          isSelected,
+          accentMeta,
+          hasExtra
+        );
+      }
+      ctx.restore();
+
+      if (state.launchingLantern) {
+        const L = state.launchingLantern;
+        L.progress += 0.012;
+        const easeOut = 1 - Math.pow(1 - Math.min(L.progress, 1), 3);
+        const lx = W * 0.5 + Math.sin(L.progress * 6) * 18;
+        const ly = H * 0.72 - easeOut * (H * 0.46);
+        const lScale = 2.0 - easeOut * 1.1;
+        drawLantern(lx, ly, lScale, 0.9 - easeOut * 0.4, false, true, L.accentMeta || null, false);
+        if (L.progress >= 1) state.launchingLantern = null;
+      }
+
+      if (!state.videoActive) {
+        drawHills(state.cameraY);
+      }
+
+      for (const f of state.fireflies) {
+        f.x += f.vx + Math.sin(time * 0.001 + f.phase) * 0.25;
+        f.y += f.vy;
+        if (f.y < H * 0.48 || f.x < 0 || f.x > W) {
+          f.x = Math.random() * W;
+          f.y = H * 0.92;
+        }
+        const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * 0.004 + f.phase));
+        ctx.fillStyle = `rgba(255, 224, 130, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    // =========================================================================
+    // 6. SCENE NAVIGATION & CARD UI
+    // =========================================================================
+    function setScene(nextScene) {
+      state.scene = nextScene;
+      const scenes = {
+        intro: document.getElementById('sceneIntro'),
+        write: document.getElementById('sceneWrite'),
+        explore: document.getElementById('sceneExplore')
+      };
+      Object.entries(scenes).forEach(([key, el]) => {
+        if (key === nextScene) {
+          el.classList.remove('scene-hidden');
+          el.classList.add('scene-visible');
+        } else {
+          el.classList.remove('scene-visible');
+          el.classList.add('scene-hidden');
+        }
+      });
+
+      if (nextScene === 'intro') state.targetCameraY = 0;
+      if (nextScene === 'write') state.targetCameraY = 0.5;
+      if (nextScene === 'explore') {
+        state.targetCameraY = 1.0;
+        syncLanternNodes();
+      }
+      syncBackgroundVideoForScene(nextScene);
+    }
+
+    function updateCounters() {
+      const count = state.promises.length;
+      const pct = Math.min(100, (count / GOAL_COUNT) * 100);
+      const label = `${count.toLocaleString()} / ${GOAL_COUNT.toLocaleString()}`;
+      document.getElementById('counterDesktop').textContent = label;
+      document.getElementById('counterMobile').textContent = label;
+      document.getElementById('progressBarDesktop').style.width = `${Math.max(2, pct)}%`;
+      document.getElementById('progressBarMobile').style.width = `${Math.max(2, pct)}%`;
+
+      if (count >= GOAL_COUNT && !state.celebrated) {
+        state.celebrated = true;
+        triggerFinaleCelebration();
+      }
+    }
+
+    function openPromiseCard(promise) {
+      if (!promise) return;
+      state.selectedPromiseId = promise.id;
+      document.getElementById('cardMetaBadge').textContent = `${promise.grade} · ${promise.nickname}${promise.isMine ? ' (내 약속)' : ''}`;
+      document.getElementById('cardDate').textContent = promise.date;
+      document.getElementById('cardPromiseText').textContent = `“${promise.text}”`;
+      document.getElementById('cardCheers').textContent = String(promise.cheers || 0);
+      updateCheerButtonUI(Boolean(promise.hasCheered));
+
+      // Render 5-Promise & CAS tags
+      const tagRow = document.getElementById('cardTagRow');
+      tagRow.innerHTML = '';
+      const pMeta = getPromiseMeta(promise.promiseCategory);
+      if (pMeta) {
+        const pill = document.createElement('span');
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border';
+        pill.style.backgroundColor = 'rgba(15, 23, 42, 0.72)';
+        pill.style.borderColor = pMeta.color;
+        pill.style.color = pMeta.color;
+        const dot = document.createElement('span');
+        dot.className = 'w-1.5 h-1.5 rounded-full';
+        dot.style.backgroundColor = pMeta.color;
+        const txt = document.createElement('span');
+        txt.textContent = pMeta.label;
+        pill.appendChild(dot);
+        pill.appendChild(txt);
+        tagRow.appendChild(pill);
+      }
+      if (Array.isArray(promise.casOutcomes)) {
+        promise.casOutcomes.forEach((code) => {
+          const cMeta = getCasMeta(code);
+          const casPill = document.createElement('span');
+          casPill.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-400/15 text-sky-200 border border-sky-300/30';
+          casPill.title = cMeta ? cMeta.fullLabel : code;
+          casPill.textContent = cMeta ? cMeta.shortLabel : code;
+          tagRow.appendChild(casPill);
+        });
+      }
+
+      // Render dated reflection comment timeline (+ photos)
+      const comments = getPromiseComments(promise);
+      const reflBox = document.getElementById('cardReflectionBox');
+      const reflList = document.getElementById('cardReflectionList');
+      const reflCount = document.getElementById('cardReflectionCount');
+      reflList.innerHTML = '';
+      if (comments.length > 0) {
+        reflCount.textContent = `${comments.length}건`;
+        comments.forEach((c) => {
+          reflList.appendChild(createCommentElement(c, false));
+        });
+        reflBox.classList.remove('hidden');
+      } else {
+        reflBox.classList.add('hidden');
+      }
+
+      const editBtn = document.getElementById('editMineBtn');
+      if (editBtn) {
+        if (promise.isMine) editBtn.classList.remove('hidden');
+        else editBtn.classList.add('hidden');
+      }
+      document.getElementById('selectedPromiseCard').classList.remove('hidden');
+      document.getElementById('skyTapHint').classList.add('hidden');
+      playChime([587.33, 880], 0.45);
+    }
+
+    function closePromiseCard() {
+      state.selectedPromiseId = null;
+      document.getElementById('selectedPromiseCard').classList.add('hidden');
+      document.getElementById('skyTapHint').classList.remove('hidden');
+    }
+
+    function openRandomPromise() {
+      const pool = getFilteredPromises();
+      if (pool.length === 0) {
+        showToast('선택한 조건에 아직 등록된 약속이 없습니다.');
+        return;
+      }
+      const candidates = pool.length > 1
+        ? pool.filter(p => p.id !== state.selectedPromiseId)
+        : pool;
+      const picked = candidates[Math.floor(Math.random() * candidates.length)];
+      openPromiseCard(picked);
+    }
+
+    function triggerFinaleCelebration() {
+      playChime([523.25, 659.25, 783.99, 1046.5], 1.1);
+      showToast('대구서부고 1,000개의 약속언덕이 환하게 완성되었습니다!');
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 90,
+          spread: 85,
+          origin: { y: 0.65 },
+          colors: ['#FFB84D', '#2DD4BF', '#A3E635', '#38BDF8', '#FFFFFF']
+        });
+        setTimeout(() => {
+          confetti({
+            particleCount: 65,
+            spread: 110,
+            origin: { y: 0.55 },
+            colors: ['#FFB84D', '#FFD37A', '#FFFFFF']
+          });
+        }, 420);
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS
+    // =========================================================================
+    document.getElementById('brandHomeBtn').addEventListener('click', () => {
+      closePromiseCard();
+      setScene('intro');
+    });
+    document.getElementById('climbHillBtn').addEventListener('click', () => {
+      playChime([440, 554.37, 659.25], 0.8);
+      setScene('write');
+    });
+    document.getElementById('introExploreBtn').addEventListener('click', () => {
+      playChime([523.25, 659.25], 0.55);
+      setScene('explore');
+    });
+    document.getElementById('writeToExploreBtn').addEventListener('click', () => setScene('explore'));
+    document.getElementById('newPromiseBtn').addEventListener('click', () => {
+      closePromiseCard();
+      setScene('write');
+    });
+    document.getElementById('randomPromiseBtn').addEventListener('click', openRandomPromise);
+    document.getElementById('nextLanternBtn').addEventListener('click', openRandomPromise);
+    document.getElementById('closeCardBtn').addEventListener('click', closePromiseCard);
+    document.getElementById('celebratePreviewBtn').addEventListener('click', triggerFinaleCelebration);
+
+    // CAS Accordion Toggles
+    document.getElementById('writeCasToggleBtn').addEventListener('click', () => {
+      document.getElementById('writeCasPanel').classList.toggle('hidden');
+    });
+    document.getElementById('editCasToggleBtn').addEventListener('click', () => {
+      document.getElementById('editCasPanel').classList.toggle('hidden');
+    });
+
+    // Character counters
+    const promiseInput = document.getElementById('promiseInput');
+    const charCount = document.getElementById('charCount');
+    promiseInput.addEventListener('input', () => {
+      charCount.textContent = `${promiseInput.value.length} / 80`;
+    });
+
+    // Form Submit (Launch Lantern)
+    document.getElementById('promiseForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('formError');
+      errBox.classList.add('hidden');
+
+      const grade = document.getElementById('gradeInput').value;
+      const nickname = document.getElementById('nicknameInput').value.trim() || '익명';
+      const text = promiseInput.value.trim();
+      const consent = document.getElementById('consentCheck').checked;
+      const promiseCategory = state.writeCategory;
+      const casOutcomes = [...state.writeCas];
+
+      if (!promiseCategory) {
+        errBox.textContent = '대구서부고 5가지 약속 중 하나를 선택해 주세요.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (!text) {
+        errBox.textContent = '나의 약속을 한 줄 이상 적어 주세요.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (BANNED_WORDS.some(w => text.includes(w) || nickname.includes(w))) {
+        errBox.textContent = '서로를 존중하는 따뜻한 표현으로 다시 적어 주세요.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const extEmailEl = document.getElementById('externalEmailInput');
+      const effectiveEmail = state.userEmail || (extEmailEl ? extEmailEl.value.trim().toLowerCase() : '');
+      const wantEmail = Boolean(consent && effectiveEmail);
+      const launchBtn = document.getElementById('launchBtn');
+      launchBtn.disabled = true;
+      launchBtn.classList.add('opacity-70');
+
+      const onSaved = (newPromise) => {
+        state.promises.unshift(newPromise);
+        persistLocal();
+        state.filter = '전체';
+        state.promiseFilter = '';
+        updateFilterPills('전체');
+        renderPromiseFilterRow();
+        syncLanternNodes();
+        updateCounters();
+
+        promiseInput.value = '';
+        charCount.textContent = '0 / 80';
+        state.writeCas = [];
+        document.getElementById('writeCasPanel').classList.add('hidden');
+        updateWriteFormSelectors();
+        document.getElementById('consentCheck').checked = true;
+        launchBtn.disabled = false;
+        launchBtn.classList.remove('opacity-70');
+
+        state.launchingLantern = { progress: 0, accentMeta: getPromiseMeta(newPromise.promiseCategory) };
+        playChime([523.25, 659.25, 783.99, 1046.5], 0.95);
+        setScene('explore');
+        showToast(wantEmail
+          ? '약속 풍등이 떠올랐어요! 1년 뒤 학교 이메일로 다시 찾아갑니다.'
+          : '나의 약속 풍등이 서부의 밤하늘로 떠올랐어요!');
+        setTimeout(() => openPromiseCard(newPromise), 950);
+      };
+
+      if (isGAS) {
+        apiPost({ action: 'save', grade, nickname, text, email: effectiveEmail, wantEmail, promiseCategory, casOutcomes, authorKey: getClientViewerKey() })
+          .then(onSaved)
+          .catch((err) => {
+            errBox.textContent = err && err.message ? err.message : '저장 중 오류가 발생했습니다.';
+            errBox.classList.remove('hidden');
+            launchBtn.disabled = false;
+            launchBtn.classList.remove('opacity-70');
+          });
+      } else {
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')}.`;
+        onSaved({
+          id: 'L' + Date.now(),
+          date: dateStr,
+          grade,
+          nickname,
+          text,
+          cheers: 0,
+          isMine: true,
+          hasCheered: false,
+          promiseCategory,
+          casOutcomes,
+          reflection: ''
+        });
+      }
+    });
+
+    function updateCheerButtonUI(hasCheered) {
+      const btn = document.getElementById('cheerBtn');
+      const label = document.getElementById('cheerBtnLabel');
+      if (!btn || !label) return;
+      if (hasCheered) {
+        btn.className = 'px-3.5 py-1.5 rounded-full bg-amber-400 text-slate-950 border border-amber-300 text-xs font-bold flex items-center gap-1.5 transition';
+        label.textContent = '응원함';
+      } else {
+        btn.className = 'px-3.5 py-1.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/30 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition';
+        label.textContent = '응원하기';
+      }
+    }
+
+    // Cheer button (1 cheer per account per promise)
+    document.getElementById('cheerBtn').addEventListener('click', () => {
+      const target = state.promises.find(p => p.id === state.selectedPromiseId);
+      if (!target) return;
+      if (target.hasCheered) {
+        showToast('이미 응원한 약속입니다.');
+        return;
+      }
+      target.hasCheered = true;
+      target.cheers = (target.cheers || 0) + 1;
+      document.getElementById('cardCheers').textContent = String(target.cheers);
+      updateCheerButtonUI(true);
+      playChime([659.25, 987.77], 0.35);
+      persistLocal();
+
+      if (isGAS) {
+        apiPost({ action: 'cheer', id: target.id, viewerKey: getClientViewerKey() })
+          .then((res) => {
+            if (res && typeof res.cheers === 'number') {
+              target.cheers = res.cheers;
+              if (state.selectedPromiseId === target.id) {
+                document.getElementById('cardCheers').textContent = String(res.cheers);
+              }
+              if (res.alreadyCheered) showToast('이미 응원한 약속입니다.');
+            }
+          })
+          .catch(() => {});
+      }
+    });
+
+    // Edit & Practice Reflection Modal Controller
+    const editModal = document.getElementById('editPromiseModal');
+    const editGradeInput = document.getElementById('editGradeInput');
+    const editNicknameInput = document.getElementById('editNicknameInput');
+    const editPromiseInput = document.getElementById('editPromiseInput');
+    const editCharCount = document.getElementById('editCharCount');
+    const editReflectionInput = document.getElementById('editReflectionInput');
+    const editReflectionCount = document.getElementById('editReflectionCount');
+    const editFormError = document.getElementById('editFormError');
+    const saveEditBtn = document.getElementById('saveEditBtn');
+
+    editPromiseInput.addEventListener('input', () => {
+      editCharCount.textContent = `${editPromiseInput.value.length} / 80`;
+    });
+    editReflectionInput.addEventListener('input', () => {
+      editReflectionCount.textContent = `${editReflectionInput.value.length} / 150`;
+    });
+
+    function closeEditModal() {
+      editModal.classList.add('hidden');
+      editFormError.classList.add('hidden');
+    }
+
+    let pendingCommentPhoto = { base64: '', name: '' };
+
+    function getPromiseComments(promise) {
+      if (!promise) return [];
+      if (Array.isArray(promise.comments)) return promise.comments;
+      if (promise.reflection && promise.reflection.trim()) {
+        return [{ id: 'R_LEGACY', date: promise.date || '', text: promise.reflection.trim(), photoUrl: '' }];
+      }
+      return [];
+    }
+
+    function openPhotoLightbox(url) {
+      if (!url) return;
+      document.getElementById('lightboxImg').src = url;
+      document.getElementById('photoLightbox').classList.remove('hidden');
+    }
+
+    document.getElementById('closeLightboxBtn').addEventListener('click', () => {
+      document.getElementById('photoLightbox').classList.add('hidden');
+      document.getElementById('lightboxImg').src = '';
+    });
+    document.getElementById('photoLightbox').addEventListener('click', (e) => {
+      if (e.target.id === 'photoLightbox') {
+        document.getElementById('photoLightbox').classList.add('hidden');
+        document.getElementById('lightboxImg').src = '';
+      }
+    });
+
+    function createCommentElement(c, allowDelete, promiseId) {
+      const card = document.createElement('div');
+      card.className = 'rounded-xl bg-slate-950/60 border border-emerald-400/20 px-3 py-2 space-y-1.5';
+
+      const head = document.createElement('div');
+      head.className = 'flex items-center justify-between gap-2 text-[10px] text-emerald-300/90';
+      const dateSpan = document.createElement('span');
+      dateSpan.className = 'tabular-nums font-medium';
+      dateSpan.textContent = c.date || '날짜 기록';
+      head.appendChild(dateSpan);
+
+      if (allowDelete) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'text-rose-300 hover:text-rose-200 underline text-[10px]';
+        delBtn.textContent = '삭제';
+        delBtn.addEventListener('click', () => handleDeleteComment(promiseId, c.id));
+        head.appendChild(delBtn);
+      }
+      card.appendChild(head);
+
+      if (c.text) {
+        const p = document.createElement('p');
+        p.className = 'text-xs text-emerald-50/95 leading-relaxed break-keep whitespace-pre-wrap';
+        p.textContent = c.text;
+        card.appendChild(p);
+      }
+
+      if (c.photoUrl) {
+        const img = document.createElement('img');
+        img.src = c.photoUrl;
+        img.alt = '실천 성찰 사진';
+        img.loading = 'lazy';
+        img.className = 'mt-1 w-full max-h-44 object-cover rounded-lg border border-white/15 cursor-zoom-in hover:brightness-110 transition';
+        img.addEventListener('click', () => openPhotoLightbox(c.photoUrl));
+        card.appendChild(img);
+      }
+
+      return card;
+    }
+
+    function renderEditCommentList(promise) {
+      const listEl = document.getElementById('editCommentList');
+      const countEl = document.getElementById('editCommentListCount');
+      const comments = getPromiseComments(promise);
+      listEl.innerHTML = '';
+      countEl.textContent = `${comments.length}건`;
+      if (comments.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'text-[11px] text-slate-400 text-center py-2.5 rounded-xl bg-slate-950/35 border border-dashed border-white/10';
+        empty.textContent = '아직 등록된 성찰 댓글이 없습니다. 첫 기록을 남겨 보세요.';
+        listEl.appendChild(empty);
+        return;
+      }
+      comments.forEach((c) => {
+        listEl.appendChild(createCommentElement(c, true, promise.id));
+      });
+    }
+
+    function resetPendingCommentPhoto() {
+      pendingCommentPhoto = { base64: '', name: '' };
+      document.getElementById('commentPhotoPreviewWrap').classList.add('hidden');
+      document.getElementById('commentPhotoPreview').src = '';
+      document.getElementById('commentPhotoInput').value = '';
+    }
+
+    document.getElementById('removeCommentPhotoBtn').addEventListener('click', resetPendingCommentPhoto);
+
+    document.getElementById('commentPhotoInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('이미지 파일만 첨부할 수 있습니다.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 960;
+          let tw = img.width;
+          let th = img.height;
+          if (tw > maxSide || th > maxSide) {
+            const ratio = Math.min(maxSide / tw, maxSide / th);
+            tw = Math.round(tw * ratio);
+            th = Math.round(th * ratio);
+          }
+          const c = document.createElement('canvas');
+          c.width = tw;
+          c.height = th;
+          c.getContext('2d').drawImage(img, 0, 0, tw, th);
+          const dataUrl = c.toDataURL('image/jpeg', 0.78);
+          pendingCommentPhoto = { base64: dataUrl, name: file.name.replace(/\.[^.]+$/, '') + '.jpg' };
+          document.getElementById('commentPhotoPreview').src = dataUrl;
+          document.getElementById('commentPhotoPreviewWrap').classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function handleDeleteComment(promiseId, commentId) {
+      const target = state.promises.find(p => p.id === promiseId);
+      if (!target || !target.isMine) return;
+      const applyDeleted = (res) => {
+        target.comments = res.comments;
+        target.reflection = res.reflection || '';
+        persistLocal();
+        renderEditCommentList(target);
+        openPromiseCard(target);
+        showToast('성찰 댓글이 삭제되었습니다.');
+      };
+      if (isGAS) {
+        apiPost({ action: 'deleteComment', promiseId, commentId, authorKey: getClientViewerKey() })
+          .then(applyDeleted)
+          .catch((err) => showToast(err && err.message ? err.message : '삭제 중 오류가 발생했습니다.'));
+      } else {
+        const next = getPromiseComments(target).filter(c => c.id !== commentId);
+        applyDeleted({ comments: next, reflection: next.map(c => c.text).join('\n') });
+      }
+    }
+
+    document.getElementById('addCommentBtn').addEventListener('click', () => {
+      const target = state.promises.find(p => p.id === state.selectedPromiseId);
+      const errEl = document.getElementById('commentFormError');
+      errEl.classList.add('hidden');
+      if (!target || !target.isMine) return;
+
+      const text = editReflectionInput.value.trim();
+      if (!text && !pendingCommentPhoto.base64) {
+        errEl.textContent = '성찰 내용이나 사진 중 하나 이상 입력해 주세요.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (text && BANNED_WORDS.some(w => text.includes(w))) {
+        errEl.textContent = '서로를 존중하는 따뜻한 표현으로 다시 적어 주세요.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const addBtn = document.getElementById('addCommentBtn');
+      addBtn.disabled = true;
+      addBtn.classList.add('opacity-70');
+
+      const onAdded = (res) => {
+        target.comments = res.comments;
+        target.reflection = res.reflection || '';
+        editReflectionInput.value = '';
+        editReflectionCount.textContent = '0 / 150';
+        resetPendingCommentPhoto();
+        addBtn.disabled = false;
+        addBtn.classList.remove('opacity-70');
+        persistLocal();
+        renderEditCommentList(target);
+        openPromiseCard(target);
+        showToast('성찰 댓글이 등록되었습니다!');
+      };
+
+      if (isGAS) {
+        apiPost({
+          action: 'addComment',
+          promiseId: target.id,
+          text,
+          photoBase64: pendingCommentPhoto.base64,
+          photoName: pendingCommentPhoto.name,
+          authorKey: getClientViewerKey()
+        })
+          .then(onAdded)
+          .catch((err) => {
+            errEl.textContent = err && err.message ? err.message : '댓글 등록 중 오류가 발생했습니다.';
+            errEl.classList.remove('hidden');
+            addBtn.disabled = false;
+            addBtn.classList.remove('opacity-70');
+          });
+      } else {
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')}. ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const next = [...getPromiseComments(target), {
+          id: 'R' + Date.now(),
+          date: dateStr,
+          text,
+          photoUrl: pendingCommentPhoto.base64 || ''
+        }];
+        onAdded({ comments: next, reflection: next.map(c => `[${c.date}] ${c.text}`).join('\n') });
+      }
+    });
+
+    document.getElementById('editMineBtn').addEventListener('click', () => {
+      const target = state.promises.find(p => p.id === state.selectedPromiseId);
+      if (!target || !target.isMine) return;
+      editGradeInput.value = target.grade || '1학년';
+      editNicknameInput.value = target.nickname || '';
+      editPromiseInput.value = target.text || '';
+      editCharCount.textContent = `${editPromiseInput.value.length} / 80`;
+      editReflectionInput.value = '';
+      editReflectionCount.textContent = '0 / 150';
+      resetPendingCommentPhoto();
+      document.getElementById('commentFormError').classList.add('hidden');
+      renderEditCommentList(target);
+      state.editCategory = target.promiseCategory || FIVE_PROMISES[0].label;
+      state.editCas = Array.isArray(target.casOutcomes) ? [...target.casOutcomes] : [];
+      updateEditFormSelectors();
+      if (state.editCas.length > 0) {
+        document.getElementById('editCasPanel').classList.remove('hidden');
+      } else {
+        document.getElementById('editCasPanel').classList.add('hidden');
+      }
+      editFormError.classList.add('hidden');
+      editModal.classList.remove('hidden');
+    });
+
+    document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
+    document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
+    editModal.addEventListener('click', (e) => {
+      if (e.target === editModal) closeEditModal();
+    });
+
+    document.getElementById('editPromiseForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      editFormError.classList.add('hidden');
+      const target = state.promises.find(p => p.id === state.selectedPromiseId);
+      if (!target || !target.isMine) return;
+
+      const grade = editGradeInput.value;
+      const nickname = editNicknameInput.value.trim() || '익명';
+      const text = editPromiseInput.value.trim();
+      const promiseCategory = state.editCategory;
+      const casOutcomes = [...state.editCas];
+      if (!promiseCategory) {
+        editFormError.textContent = '대구서부고 5가지 약속 중 하나를 선택해 주세요.';
+        editFormError.classList.remove('hidden');
+        return;
+      }
+      if (!text) {
+        editFormError.textContent = '약속 내용을 입력해 주세요.';
+        editFormError.classList.remove('hidden');
+        return;
+      }
+      if (BANNED_WORDS.some(w => text.includes(w) || nickname.includes(w))) {
+        editFormError.textContent = '서로를 존중하는 따뜻한 표현으로 다시 적어 주세요.';
+        editFormError.classList.remove('hidden');
+        return;
+      }
+
+      saveEditBtn.disabled = true;
+      saveEditBtn.classList.add('opacity-70');
+
+      const onUpdated = (updated) => {
+        const idx = state.promises.findIndex(p => p.id === updated.id);
+        if (idx !== -1) {
+          state.promises[idx] = { ...state.promises[idx], ...updated, isMine: true };
+        }
+        persistLocal();
+        syncLanternNodes();
+        openPromiseCard(state.promises[idx] || updated);
+        saveEditBtn.disabled = false;
+        saveEditBtn.classList.remove('opacity-70');
+        closeEditModal();
+        showToast('나의 약속 기본 정보가 수정되었습니다!');
+      };
+
+      if (isGAS) {
+        apiPost({ action: 'update', id: target.id, grade, nickname, text, promiseCategory, casOutcomes, authorKey: getClientViewerKey() })
+          .then(onUpdated)
+          .catch((err) => {
+            editFormError.textContent = err && err.message ? err.message : '수정 중 오류가 발생했습니다.';
+            editFormError.classList.remove('hidden');
+            saveEditBtn.disabled = false;
+            saveEditBtn.classList.remove('opacity-70');
+          });
+      } else {
+        onUpdated({ id: target.id, grade, nickname, text, promiseCategory, casOutcomes, isMine: true });
+      }
+    });
+
+    // Group & CAS Filter pills
+    function updateFilterPills(activeFilter) {
+      document.querySelectorAll('.filter-pill').forEach((btn) => {
+        const isActive = btn.dataset.filter === activeFilter;
+        btn.className = isActive
+          ? 'filter-pill px-3 py-1 rounded-full text-xs font-semibold bg-amber-400 text-slate-950 transition'
+          : 'filter-pill px-2.5 py-1 rounded-full text-xs font-medium glass-panel text-slate-200 hover:border-amber-300/50 transition';
+      });
+    }
+
+    document.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter;
+        updateFilterPills(state.filter);
+        closePromiseCard();
+        syncLanternNodes();
+      });
+    });
+
+    // Canvas Hit Testing
+    function findLanternAt(clientX, clientY) {
+      if (state.scene !== 'explore') return null;
+      for (let i = state.lanternNodes.length - 1; i >= 0; i--) {
+        const n = state.lanternNodes[i];
+        const dx = clientX - (n.screenX || -999);
+        const dy = clientY - (n.screenY || -999);
+        if (dx * dx + dy * dy <= (n.hitRadius || 24) * (n.hitRadius || 24)) {
+          return n;
+        }
+      }
+      return null;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const hit = findLanternAt(e.clientX, e.clientY);
+      state.hoveredLanternId = hit ? hit.id : null;
+      canvas.style.cursor = hit ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const hit = findLanternAt(e.clientX, e.clientY);
+      if (hit) openPromiseCard(hit.promise);
+    });
+
+    // Background Music Controller
+    const bgMusic = document.getElementById('bgMusic');
+    let bgmReady = false;
+    let bgmFadeTimer = null;
+
+    let bgmUnlocked = false;
+
+    function setSoundWaitingUI(isWaiting) {
+      const btn = document.getElementById('soundToggleBtn');
+      const lbl = document.getElementById('soundLabel');
+      if (!btn) return;
+      if (isWaiting && state.soundEnabled) {
+        btn.classList.add('sound-waiting');
+        if (lbl) lbl.textContent = '소리 켜기';
+      } else {
+        btn.classList.remove('sound-waiting');
+        if (lbl) lbl.textContent = '소리';
+      }
+    }
+
+    function initBackgroundMusic() {
+      if (!BG_MUSIC_URL || !bgMusic) return;
+      bgMusic.volume = 0.36;
+      bgMusic.src = BG_MUSIC_URL;
+      bgMusic.load();
+      bgMusic.onplay = () => setSoundWaitingUI(false);
+      bgMusic.oncanplay = () => {
+        bgmReady = true;
+        if (state.soundEnabled && bgMusic.paused) {
+          startBackgroundMusicIfAllowed();
+        }
+      };
+      bgMusic.onerror = () => {
+        bgmReady = false;
+        setSoundWaitingUI(false);
+      };
+      // Attempt autoplay immediately (succeeds when site audio permission is allowed)
+      if (state.soundEnabled) {
+        bgMusic.play().then(() => {
+          bgmUnlocked = true;
+          setSoundWaitingUI(false);
+        }).catch(() => {
+          setSoundWaitingUI(true);
+        });
+      }
+    }
+
+    function fadeMusicTo(targetVol, durationMs = 350) {
+      if (!bgMusic) return;
+      clearInterval(bgmFadeTimer);
+      const startVol = bgMusic.volume;
+      const steps = 10;
+      const stepMs = durationMs / steps;
+      let step = 0;
+      bgmFadeTimer = setInterval(() => {
+        step += 1;
+        const ratio = Math.min(1, step / steps);
+        bgMusic.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * ratio));
+        if (step >= steps) {
+          clearInterval(bgmFadeTimer);
+          if (targetVol === 0) bgMusic.pause();
+        }
+      }, stepMs);
+    }
+
+    function startBackgroundMusicIfAllowed() {
+      if (!state.soundEnabled || !BG_MUSIC_URL || !bgMusic) return;
+      if (!bgMusic.paused) return;
+      bgMusic.volume = Math.max(bgMusic.volume, 0.12);
+      bgMusic.play().then(() => {
+        bgmUnlocked = true;
+        setSoundWaitingUI(false);
+        fadeMusicTo(0.36, 350);
+      }).catch(() => {
+        setSoundWaitingUI(true);
+      });
+    }
+
+    // Unlock BGM immediately on the first user gesture (and retry until playing)
+    ['pointerdown', 'click', 'touchstart', 'keydown'].forEach((evtName) => {
+      document.addEventListener(evtName, () => {
+        if (!bgmUnlocked) {
+          bgmUnlocked = true;
+          startBackgroundMusicIfAllowed();
+        }
+      }, { passive: true });
+    });
+
+    // Sound Toggle (BGM + Chime Effects)
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      const icon = document.getElementById('soundIcon');
+      icon.setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
+      if (window.lucide) lucide.createIcons();
+      if (state.soundEnabled) {
+        startBackgroundMusicIfAllowed();
+        showToast('배경음악과 효과음이 켜졌습니다.');
+      } else {
+        setSoundWaitingUI(false);
+        fadeMusicTo(0, 450);
+        showToast('배경음악과 효과음이 꺼졌습니다.');
+      }
+    });
+
+    // Background Video Controller (17.8s stitched campus-to-lantern video)
+    const bgVideo = document.getElementById('bgVideo');
+    const bgVideoWrap = document.getElementById('bgVideoWrap');
+    const bgVideoOverlay = document.getElementById('bgVideoOverlay');
+
+    // 30초 대구서부고 풀 오프닝(1.0배속):
+    // Intro(0~29.8초 전체 자연 재생 반복) -> Write(21~29.8초 은하수 풍등 하늘 반복) -> Explore(22~29.8초 별밤 풍등 반복)
+    bgVideo.addEventListener('timeupdate', () => {
+      if (!state.videoActive || !bgVideo.duration) return;
+      const endCut = Math.max(1, bgVideo.duration - 0.15);
+      if (state.scene === 'intro' && bgVideo.currentTime >= endCut) {
+        bgVideo.currentTime = 0;
+      } else if (state.scene === 'write' && bgVideo.currentTime >= endCut) {
+        bgVideo.currentTime = Math.min(21.0, Math.max(0, bgVideo.duration - 8.5));
+      } else if (state.scene === 'explore' && bgVideo.currentTime >= endCut) {
+        bgVideo.currentTime = Math.min(22.0, Math.max(0, bgVideo.duration - 7.5));
+      }
+    });
+
+    bgVideo.addEventListener('ended', () => {
+      if (!state.videoActive) return;
+      if (state.scene === 'intro') {
+        bgVideo.currentTime = 0;
+      } else {
+        bgVideo.currentTime = Math.max(0, (bgVideo.duration || 30) - 8.0);
+      }
+      bgVideo.play().catch(() => {});
+    });
+
+    function syncBackgroundVideoForScene(scene) {
+      if (!state.videoActive) return;
+      bgVideo.loop = false;
+      if (scene === 'intro') {
+        bgVideo.style.filter = 'brightness(0.94) saturate(1.05)';
+        bgVideo.style.transform = 'scale(1.02)';
+        bgVideoOverlay.style.background = 'linear-gradient(180deg, rgba(5,11,24,0.28) 0%, rgba(11,24,48,0.20) 55%, rgba(6,12,24,0.56) 100%)';
+        bgVideo.currentTime = 0;
+        bgVideo.playbackRate = 1.0;
+        bgVideo.play().catch(() => {});
+      } else if (scene === 'write') {
+        if (bgVideo.currentTime < 19.0) bgVideo.currentTime = Math.min(21.0, Math.max(0, (bgVideo.duration || 30) - 8.5));
+        bgVideo.style.filter = 'brightness(0.78)';
+        bgVideo.style.transform = 'scale(1.03)';
+        bgVideoOverlay.style.background = 'linear-gradient(180deg, rgba(5,11,24,0.40) 0%, rgba(11,24,48,0.32) 55%, rgba(6,12,24,0.62) 100%)';
+        bgVideo.playbackRate = 1.0;
+        bgVideo.play().catch(() => {});
+      } else {
+        if (bgVideo.currentTime < 20.0) bgVideo.currentTime = Math.min(22.0, Math.max(0, (bgVideo.duration || 30) - 7.5));
+        bgVideo.style.filter = 'brightness(0.70)';
+        bgVideo.style.transform = 'scale(1.03)';
+        bgVideoOverlay.style.background = 'linear-gradient(180deg, rgba(5,11,24,0.42) 0%, rgba(11,24,48,0.34) 55%, rgba(6,12,24,0.62) 100%)';
+        bgVideo.playbackRate = 1.0;
+        bgVideo.play().catch(() => {});
+      }
+    }
+
+    function initDefaultVideo() {
+      if (!BG_VIDEO_URL) return;
+      bgVideo.src = BG_VIDEO_URL;
+      bgVideo.onloadeddata = () => {
+        state.videoActive = true;
+        bgVideoWrap.classList.add('active');
+        syncBackgroundVideoForScene(state.scene);
+        bgVideo.play().catch(() => {});
+      };
+      bgVideo.onerror = () => {
+        state.videoActive = false;
+        bgVideoWrap.classList.remove('active');
+      };
+    }
+
+    // Init
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+      if (window.lucide) lucide.createIcons();
+      updateWriteFormSelectors();
+      renderPromiseFilterRow();
+      const firstMeta = getPromiseMeta(state.writeCategory);
+      if (firstMeta) promiseInput.placeholder = firstMeta.placeholder;
+      resizeCanvas();
+      loadPromises();
+      initBackgroundMusic();
+      initDefaultVideo();
+      requestAnimationFrame(renderFrame);
+    };
+  </script>
+</body>
+</html>
